@@ -1,1 +1,68 @@
-# cifraux
+# CifraUX — cifras para o culto
+
+App web (funciona offline, no celular, tablet ou computador) para o ministério de louvor:
+ver cifras, mudar o tom, montar o repertório do culto, planejar as **transições** entre as
+músicas e receber **sugestões de harmonia** e **correções** da cifra.
+
+## O que ele faz
+
+**Músicas**
+- Cole a cifra de qualquer site (acordes em cima da letra) ou em ChordPro (`[G]Santo [D]santo`).
+- Detecta o tom automaticamente e reconhece notação brasileira (`7M`, `4`, `7(9)`, `º`, `m7(b5)`) e internacional.
+- Transposição de ½ em ½ tom mantendo o alinhamento com a letra e escrevendo as notas corretamente para o tom (Bb em F, A# em E…).
+- Capotraste: mostra as formas a tocar e indica (★) as posições com acordes abertos fáceis.
+- Ver como **cifra**, **graus** (I, IV, vi…) ou **Nashville** (1, 4, 6m…) — ótimo para a banda trocar de tom na hora.
+- Modo “Simplificar” (Am7(9) → Am) para quem está começando.
+- Toque num acorde para ver as notas, o grau e a função no tom.
+- “Salvar a cifra no novo tom” reescreve a cifra transposta.
+
+**Análise (painel ao lado da cifra)**
+- **Correções:** acordes não reconhecidos (com palpite de correção), acordes fora do tom
+  (com o acorde provável e botão “Trocar na cifra”), grafia (A# × Bb) e tom cadastrado diferente
+  do que os acordes indicam. Cromatismos válidos são explicados em vez de marcados como erro:
+  dominantes secundárias, empréstimos modais (bVII, bVI, iv menor), diminutos de passagem.
+- **Harmonia:** ideias de rearmonização baseadas na própria música: ii–V–I, suspensão no V,
+  dominantes secundárias, baixo caminhando/invertido, IV menor, ii no lugar do IV,
+  tensões (add9, 7M, m7) e final bVI–bVII–I.
+- **Campo & capo:** campo harmônico do tom (com sétimas e funções) e capotrastes sugeridos.
+
+**Repertórios**
+- Monte a ordem do culto, escolha o tom e capo de cada música e deixe observações (“refrão 2x”).
+- Entre cada música aparece a **transição sugerida** (dificuldade, distância entre os tons e
+  opções: dominante do novo tom, acorde pivô, ii–V–I, subida de ½/1 tom, bVI–bVII–I, nota comum/pad…),
+  e um aviso quando o andamento (BPM) muda muito.
+- “Copiar para o grupo da banda”: texto pronto para o WhatsApp.
+
+**Modo culto**
+- Tela cheia escura, fonte grande, tela sempre acesa.
+- Próxima/anterior com as setas, deslizando o dedo ou pedal Bluetooth (setas ←/→); `S` liga a rolagem automática.
+- No fim de cada música mostra a próxima e a transição já no tom certo.
+
+Os dados ficam salvos no próprio aparelho. Use **Exportar/Importar backup** na tela de músicas para levar para outro aparelho.
+
+## Rodando
+
+```bash
+npm install
+npm run dev      # desenvolvimento em http://localhost:5173
+npm test         # testes do núcleo musical
+npm run build    # gera a versão final em dist/
+```
+
+### Publicar (GitHub Pages)
+
+O workflow `.github/workflows/deploy.yml` publica a cada push na `main`.
+Ative em **Settings → Pages → Source: GitHub Actions**. Depois é só abrir o link no celular
+e “Adicionar à tela inicial” para usar como app (funciona offline depois do primeiro acesso).
+
+## Estrutura
+
+```
+src/music/theory.ts       notas, tons, acordes, transposição e grafia
+src/music/sheet.ts        leitura da cifra (texto e ChordPro) e renderização alinhada
+src/music/analysis.ts     detecção de tom, graus, correções e sugestões de harmonia
+src/music/transitions.ts  transições entre tons
+src/pages/                telas (Músicas, Editor, Música, Repertórios, Modo culto)
+src/components/           cifra, controles, painel de análise, transições
+src/state/store.ts        armazenamento local + backup
+```

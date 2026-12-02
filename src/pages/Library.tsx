@@ -1,0 +1,81 @@
+import { useMemo, useRef, useState } from 'react';
+import { actions, useStore } from '../state/store';
+import { buildSongModel, download, go, keyName } from '../lib';
+
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export function Library() {
+  const { songs } = useStore();
+  const [q, setQ] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState('');
+
+  const list = useMemo(() => {
+    const nq = norm(q.trim());
+    return [...songs]
+      .filter((s) => !nq || norm(s.title + ' ' + s.artist).includes(nq) || norm(s.content).includes(nq))
+      .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+  }, [songs, q]);
+
+  const importFile = async (f: File) => {
+    try {
+      const r = actions.importBackup(await f.text());
+      setMsg(`Importado: ${r.songs} músicas, ${r.setlists} repertórios.`);
+    } catch (e) {
+      setMsg('Não foi possível importar: ' + (e as Error).message);
+    }
+  };
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1>Músicas</h1>
+        <button type="button" className="primary" onClick={() => go('editar/nova')}>
+          + Nova cifra
+        </button>
+      </div>
+      <input className="search" type="search" placeholder="Buscar por título, artista ou trecho da letra…" value={q} onChange={(e) => setQ(e.target.value)} />
+
+      {list.length === 0 && (
+        <p className="empty-note">{songs.length ? 'Nada encontrado.' : 'Nenhuma música ainda. Toque em “Nova cifra” e cole a cifra de um site.'}</p>
+      )}
+      <ul className="song-list">
+        {list.map((s) => {
+          const key = s.key || (() => {
+            const m = buildSongModel(s);
+            return m.detectedKey ? keyName(m.detectedKey) : '?';
+          })();
+          return (
+            <li key={s.id}>
+              <a href={`#/musica/${s.id}`} className="song-row">
+                <span className="key-badge">{key}</span>
+                <span className="song-meta">
+                  <strong>{s.title || 'Sem título'}</strong>
+                  <span className="muted small">
+                    {s.artist}
+                    {s.bpm ? ` · ${s.bpm} BPM` : ''}
+                  </span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+
+      <section className="backup">
+        <h2>Backup</h2>
+        <p className="muted small">Tudo fica salvo neste aparelho. Exporte para passar para outro celular/tablet ou guardar uma cópia.</p>
+        <div className="row">
+          <button type="button" onClick={() => download(`cifraux-backup-${new Date().toISOString().slice(0, 10)}.json`, actions.exportBackup())}>
+            Exportar backup
+          </button>
+          <button type="button" onClick={() => fileRef.current?.click()}>
+            Importar backup
+          </button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
+        </div>
+        {msg && <p className="small">{msg}</p>}
+      </section>
+    </div>
+  );
+}

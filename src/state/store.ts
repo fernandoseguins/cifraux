@@ -1,0 +1,135 @@
+// Armazenamento local (funciona offline). Tudo fica no navegador do aparelho.
+
+import { useSyncExternalStore } from 'react';
+import { DEMO_SONGS } from './demo';
+
+export interface Song {
+  id: string;
+  title: string;
+  artist: string;
+  key: string; // tom original da cifra (ex.: "G", "Em"). Vazio = detectar
+  bpm?: number;
+  content: string;
+  notes?: string;
+  updatedAt: number;
+}
+
+export interface SetItem {
+  id: string;
+  songId: string;
+  key?: string; // tom em que será tocada no culto
+  capo?: number;
+  notes?: string; // ex.: "repetir refrão 2x", "só voz e violão"
+}
+
+export interface Setlist {
+  id: string;
+  name: string;
+  date: string; // AAAA-MM-DD
+  items: SetItem[];
+  notes?: string;
+  updatedAt: number;
+}
+
+export interface Settings {
+  fontSize: number;
+  notation: 'cifra' | 'graus' | 'nashville';
+  theme: 'auto' | 'claro' | 'escuro';
+}
+
+export interface State {
+  songs: Song[];
+  setlists: Setlist[];
+  settings: Settings;
+}
+
+const STORAGE_KEY = 'cifraux:v1';
+const DEFAULT_SETTINGS: Settings = { fontSize: 17, notation: 'cifra', theme: 'auto' };
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<State>;
+      return {
+        songs: s.songs ?? [],
+        setlists: s.setlists ?? [],
+        settings: { ...DEFAULT_SETTINGS, ...(s.settings ?? {}) },
+      };
+    }
+  } catch {
+    /* sem armazenamento disponível */
+  }
+  return { songs: DEMO_SONGS.map((s) => ({ ...s, id: uid(), updatedAt: Date.now() })), setlists: [], settings: DEFAULT_SETTINGS };
+}
+
+let state: State = load();
+const listeners = new Set<() => void>();
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    /* armazenamento cheio ou bloqueado */
+  }
+}
+
+function set(next: State) {
+  state = next;
+  save();
+  listeners.forEach((l) => l());
+}
+
+export function useStore(): State {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+  );
+}
+
+export const actions = {
+  saveSong(song: Song) {
+    const exists = state.songs.some((s) => s.id === song.id);
+    const updated = { ...song, updatedAt: Date.now() };
+    set({ ...state, songs: exists ? state.songs.map((s) => (s.id === song.id ? updated : s)) : [...state.songs, updated] });
+  },
+  deleteSong(id: string) {
+    set({
+      ...state,
+      songs: state.songs.filter((s) => s.id !== id),
+      setlists: state.setlists.map((l) => ({ ...l, items: l.items.filter((i) => i.songId !== id) })),
+    });
+  },
+  saveSetlist(list: Setlist) {
+    const exists = state.setlists.some((s) => s.id === list.id);
+    const updated = { ...list, updatedAt: Date.now() };
+    set({
+      ...state,
+      setlists: exists ? state.setlists.map((s) => (s.id === list.id ? updated : s)) : [...state.setlists, updated],
+    });
+  },
+  deleteSetlist(id: string) {
+    set({ ...state, setlists: state.setlists.filter((s) => s.id !== id) });
+  },
+  updateSettings(patch: Partial<Settings>) {
+    set({ ...state, settings: { ...state.settings, ...patch } });
+  },
+  exportBackup(): string {
+    return JSON.stringify({ app: 'cifraux', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
+  },
+  importBackup(json: string): { songs: number; setlists: number } {
+    const data = JSON.parse(json) as Partial<State>;
+    if (!Array.isArray(data.songs)) throw new Error('Arquivo inválido: não contém músicas.');
+    const songs = new Map(state.songs.map((s) => [s.id, s]));
+    for (const s of data.songs) if (s && s.id && typeof s.content === 'string') songs.set(s.id, s);
+    const lists = new Map(state.setlists.map((s) => [s.id, s]));
+    for (const l of data.setlists ?? []) if (l && l.id) lists.set(l.id, l);
+    set({ ...state, songs: [...songs.values()], setlists: [...lists.values()] });
+    return { songs: data.songs.length, setlists: data.setlists?.length ?? 0 };
+  },
+};
