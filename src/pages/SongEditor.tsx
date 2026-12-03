@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import { actions, type Song, TAG_SUGGESTIONS, uid, useStore } from '../state/store';
 import { buildSongModel, go, keyName } from '../lib';
 import { KeySelect } from '../components/Controls';
+import { Sheet } from '../components/Sheet';
+import { toast, withUndo } from '../components/Toast';
+import { cleanPasted } from '../music/sheet';
 
 const EMPTY: Song = { id: '', title: '', artist: '', key: '', content: '', updatedAt: 0 };
 
@@ -10,6 +13,7 @@ export function SongEditor({ id }: { id: string }) {
   const existing = songs.find((s) => s.id === id);
   const [song, setSong] = useState<Song>(() => existing ?? { ...EMPTY, id: uid() });
   const model = useMemo(() => buildSongModel(song), [song.content, song.key]);
+  const [preview, setPreview] = useState(false);
   const up = (patch: Partial<Song>) => setSong((s) => ({ ...s, ...patch }));
 
   const chordLines = model.lines.filter((l) => l.kind === 'chords').length;
@@ -18,6 +22,7 @@ export function SongEditor({ id }: { id: string }) {
     const toSave = { ...song, title: song.title.trim() || guessTitle(song.content) || 'Sem título' };
     actions.saveSong(toSave);
     go(`musica/${toSave.id}`);
+    toast('Cifra salva.');
   };
 
   return (
@@ -92,7 +97,49 @@ export function SongEditor({ id }: { id: string }) {
           {' '}
           Cole do site (acordes em cima da letra) ou use ChordPro: [G]Santo [D]santo. Seções: [Refrão], [Ponte]…
         </span>
-        <textarea className="content-input" spellCheck={false} value={song.content} onChange={(e) => up({ content: e.target.value })} rows={22} placeholder={'[Intro] G  D  Em  C\n\nG              D\nTu és santo, Senhor'} />
+        <div className="seg editor-tabs">
+          <button type="button" className={!preview ? 'on' : ''} onClick={() => setPreview(false)}>
+            Editar
+          </button>
+          <button type="button" className={preview ? 'on' : ''} onClick={() => setPreview(true)}>
+            Prévia
+          </button>
+        </div>
+        {preview ? (
+          <div className="editor-preview">
+            <Sheet lines={model.lines} semis={0} shapeKey={model.key} soundingKey={model.key} simplify={false} notation="cifra" fontSize={15} flagged={new Set(model.unknown)} />
+          </div>
+        ) : (
+          <textarea
+            className="content-input"
+            spellCheck={false}
+            value={song.content}
+            onChange={(e) => up({ content: e.target.value })}
+            onPaste={(e) => {
+              const t = e.currentTarget;
+              const replacingAll = !song.content.trim() || (t.selectionStart === 0 && t.selectionEnd === song.content.length);
+              if (!replacingAll) return;
+              const pasted = e.clipboardData.getData('text/plain');
+              if (!pasted) return;
+              e.preventDefault();
+              const r = cleanPasted(pasted);
+              const patch: Partial<Song> = { content: r.content };
+              const info: string[] = [];
+              if (r.capo) {
+                // com capotraste, os acordes do site são as "formas": deixa o app detectar o tom
+                patch.notes = [song.notes, `Cifra original com capotraste na ${r.capo}ª casa.`].filter(Boolean).join(' ');
+                info.push(`capo ${r.capo} anotado`);
+              } else if (r.key && !song.key) {
+                patch.key = r.key;
+                info.push(`tom ${r.key}`);
+              }
+              up(patch);
+              toast(info.length ? `Cifra colada e limpa (${info.join(', ')}).` : 'Cifra colada.');
+            }}
+            rows={22}
+            placeholder={'Cole aqui a cifra do site.\n\n[Intro] G  D  Em  C\n\nG              D\nTu és santo, Senhor'}
+          />
+        )}
       </label>
 
       <div className="parse-summary small">
@@ -111,7 +158,7 @@ export function SongEditor({ id }: { id: string }) {
         <textarea rows={3} value={song.notes ?? ''} onChange={(e) => up({ notes: e.target.value })} placeholder="Ex.: começa só voz e teclado; refrão final 2x mais forte" />
       </label>
 
-      <div className="row actions-row">
+      <div className="row actions-row save-bar">
         <button type="button" className="primary" onClick={save}>
           Salvar
         </button>
@@ -123,10 +170,8 @@ export function SongEditor({ id }: { id: string }) {
             type="button"
             className="danger"
             onClick={() => {
-              if (confirm(`Excluir “${existing.title}”? Ela também sai dos repertórios.`)) {
-                actions.deleteSong(existing.id);
-                go('');
-              }
+              go('');
+              withUndo(() => actions.deleteSong(existing.id), `“${existing.title}” excluída`);
             }}
           >
             Excluir

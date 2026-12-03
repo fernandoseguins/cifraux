@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { actions, useStore } from '../state/store';
-import { buildSongModel, download, go, keyName } from '../lib';
+import { buildSongModel, download, friendlyDate, go, keyName, upcomingSetlist } from '../lib';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export function Library() {
-  const { songs } = useStore();
+  const { songs, setlists } = useStore();
+  const [sort, setSort] = useState<'az' | 'recentes' | 'tocadas'>('az');
+  const next = upcomingSetlist(setlists);
   const [q, setQ] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
@@ -17,8 +19,14 @@ export function Library() {
     return [...songs]
       .filter((s) => !tag || s.tags?.includes(tag))
       .filter((s) => !nq || norm(s.title + ' ' + s.artist).includes(nq) || norm(s.content).includes(nq))
-      .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
-  }, [songs, q, tag]);
+      .sort((a, b) =>
+        sort === 'recentes'
+          ? b.updatedAt - a.updatedAt
+          : sort === 'tocadas'
+            ? (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.title.localeCompare(b.title, 'pt-BR')
+            : a.title.localeCompare(b.title, 'pt-BR'),
+      );
+  }, [songs, q, tag, sort]);
 
   const importFile = async (f: File) => {
     try {
@@ -37,7 +45,33 @@ export function Library() {
           + Nova cifra
         </button>
       </div>
-      <input className="search" type="search" placeholder="Buscar por título, artista ou trecho da letra…" value={q} onChange={(e) => setQ(e.target.value)} />
+      {next && (
+        <div className="next-card">
+          <div>
+            <div className="muted small">Próximo culto · {friendlyDate(next.date)}</div>
+            <strong>{next.name}</strong>
+            <div className="muted small">
+              {next.items.length} músicas{next.leader ? ` · ${next.leader}` : ''}
+            </div>
+          </div>
+          <div className="row">
+            <a className="btn" href={`#/repertorio/${next.id}`}>
+              Ver
+            </a>
+            <button type="button" className="primary" onClick={() => go(`culto/${next.id}/0`)}>
+              ▶ Culto
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="search-row">
+        <input className="search" type="search" placeholder="Buscar por título, artista ou trecho da letra…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Ordenar">
+          <option value="az">A–Z</option>
+          <option value="recentes">Editadas</option>
+          <option value="tocadas">Tocadas</option>
+        </select>
+      </div>
 
       {allTags.length > 0 && (
         <div className="chips tag-filter">

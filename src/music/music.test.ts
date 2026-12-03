@@ -193,3 +193,14 @@ describe('compartilhar por link', () => {
     expect((await decodeShare(enc)).songs[0]).toEqual(song);
   });
 });
+
+import { cleanPasted } from './sheet';
+
+describe('colar de site', () => {
+  it('extrai tom e capo e remove lixo', () => {
+    const r = cleanPasted('Tom: Em (forma dos acordes no tom de Dm)\nCapotraste na 2ª casa\n\n\n\n[Intro] Em  C\nComposição de Fulano\n');
+    expect(r.key).toBe('Em');
+    expect(r.capo).toBe(2);
+    expect(r.content).toBe('[Intro] Em  C');
+  });
+});

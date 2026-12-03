@@ -132,3 +132,26 @@ export function analyze(model: SongModel, semis: number, target: Key): Analysis 
     flagged,
   };
 }
+
+/** Repertório do próximo culto (hoje ou futuro mais próximo); senão o mais recente. */
+export function upcomingSetlist<T extends { date: string; items: unknown[] }>(lists: T[]): T | undefined {
+  const today = new Date();
+  const iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const withSongs = lists.filter((l) => l.items.length);
+  const future = withSongs.filter((l) => l.date >= iso).sort((a, b) => a.date.localeCompare(b.date));
+  return future[0] ?? [...withSongs].sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+/** "hoje", "amanhã", "domingo, 07/12"… */
+export function friendlyDate(iso: string): string {
+  if (!iso) return '';
+  const d = new Date(iso + 'T12:00:00');
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
+  if (diff === 0) return 'hoje';
+  if (diff === 1) return 'amanhã';
+  if (diff === -1) return 'ontem';
+  const wd = d.toLocaleDateString('pt-BR', { weekday: 'long' });
+  return `${diff > 0 && diff < 7 ? wd + ', ' : ''}${formatDate(iso).slice(0, 5)}`;
+}

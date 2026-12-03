@@ -269,3 +269,32 @@ export function sectionsOf(lines: SheetLine[]): { line: number; label: string }[
   });
   return out;
 }
+
+/**
+ * Limpa texto colado de sites de cifra: tira linhas de interface ("Composição de…",
+ * "Exibir cifra…") e extrai o tom e o capotraste informados.
+ */
+export function cleanPasted(text: string): { content: string; key?: string; capo?: number } {
+  let key: string | undefined;
+  let capo: number | undefined;
+  const JUNK =
+    /^\s*(composi[çc][ãa]o( de)?|colabora[çc][ãa]o|cifra club|exibir cifra|simplificar cifra|auto ?rolagem|afina[çc][ãa]o|tutorial|ver mais|imprimir|\d+[.,]?\d*\s*(mil\s*)?(exibi[çc][õo]es|visualiza[çc][õo]es))\b/i;
+  const out: string[] = [];
+  for (const raw of text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n')) {
+    const line = raw.replace(/\s+$/, '');
+    const k = /^\s*tom:\s*([A-G][#b]?m?)\b/i.exec(line);
+    if (k) {
+      key = k[1][0].toUpperCase() + k[1].slice(1);
+      continue;
+    }
+    const c = /capotraste\s+na\s+(\d+)/i.exec(line);
+    if (c) {
+      capo = Number(c[1]);
+      continue;
+    }
+    if (JUNK.test(line)) continue;
+    out.push(line);
+  }
+  const content = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+  return { content, key, capo };
+}

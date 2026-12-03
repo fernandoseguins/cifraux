@@ -49,6 +49,17 @@ músicas e receber **sugestões de harmonia** e **correções** da cifra.
 
 Os dados ficam salvos no próprio aparelho. Use **Exportar/Importar backup** na tela de músicas para levar para outro aparelho.
 
+## Experiência (v3)
+
+- **Celular:** barra de navegação embaixo (Músicas · ▶ Culto · Repertórios); na música, a barra de tom/capo fica fixa ao rolar e a análise abre num painel que sobe da parte de baixo.
+- **O que mostrar:** *Tudo*, *Só acordes* (instrumentistas) ou *Só letra* (vocal), no botão **Aa**.
+- **Tons por ministro:** salve o tom de cada cantor na música; no repertório informe o ministro e use os tons dele com um toque.
+- **Desfazer:** correções, troca de tom, exclusões e remoções mostram um aviso com “Desfazer”.
+- **Modo culto:** toque embaixo/em cima da tela para virar a página; no fim da música o pedal (↓/PageDown) já leva para a próxima; lista rápida de músicas tocando no título; relógio; **modo páginas** em colunas lado a lado (ótimo no tablet deitado).
+- **Repertório:** arraste ⋮⋮ para reordenar, busca para adicionar músicas, “▶” para começar o culto de qualquer música, duplicar repertório, resumo das transições difíceis.
+- **Músicas:** cartão do próximo culto, ordenar por A–Z/editadas/tocadas.
+- **Editor:** ao colar a cifra de um site, limpa linhas de interface e já pega o tom; aba de prévia.
+
 ## Rodando
 
 ```bash

@@ -11,6 +11,8 @@ export interface Song {
   bpm?: number;
   timeSig?: string; // "4/4", "3/4", "6/8"
   tags?: string[]; // categorias: Adoração, Celebração, Ceia…
+  singerKeys?: Record<string, string>; // tom de cada ministro/cantor: { "Ana": "A" }
+  lastPlayed?: number; // última vez usada no modo culto
   content: string;
   notes?: string;
   updatedAt: number;
@@ -28,6 +30,7 @@ export interface Setlist {
   id: string;
   name: string;
   date: string; // AAAA-MM-DD
+  leader?: string; // ministro(a) do louvor — usa os tons dele(a)
   items: SetItem[];
   notes?: string;
   updatedAt: number;
@@ -37,7 +40,11 @@ export interface Settings {
   fontSize: number;
   notation: 'cifra' | 'graus' | 'nashville';
   theme: 'auto' | 'claro' | 'escuro';
+  view: 'completo' | 'acordes' | 'letra';
+  columns: boolean; // 2 colunas no modo culto (tablet/paisagem)
 }
+
+export type ViewMode = Settings['view'];
 
 export interface State {
   songs: Song[];
@@ -46,7 +53,7 @@ export interface State {
 }
 
 const STORAGE_KEY = 'cifraux:v1';
-const DEFAULT_SETTINGS: Settings = { fontSize: 17, notation: 'cifra', theme: 'auto' };
+const DEFAULT_SETTINGS: Settings = { fontSize: 17, notation: 'cifra', theme: 'auto', view: 'completo', columns: false };
 
 export const TAG_SUGGESTIONS = ['Adoração', 'Celebração', 'Ceia', 'Ofertório', 'Abertura', 'Hino', 'Batismo', 'Natal', 'Páscoa', 'Infantil'];
 
@@ -101,6 +108,16 @@ export const actions = {
     const exists = state.songs.some((s) => s.id === song.id);
     const updated = { ...song, updatedAt: Date.now() };
     set({ ...state, songs: exists ? state.songs.map((s) => (s.id === song.id ? updated : s)) : [...state.songs, updated] });
+  },
+  markPlayed(id: string) {
+    set({ ...state, songs: state.songs.map((s) => (s.id === id ? { ...s, lastPlayed: Date.now() } : s)) });
+  },
+  /** Restaura um estado anterior (usado pelo "Desfazer"). */
+  restore(prev: State) {
+    set(prev);
+  },
+  snapshot(): State {
+    return state;
   },
   deleteSong(id: string) {
     set({

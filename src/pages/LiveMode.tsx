@@ -4,9 +4,12 @@ import { buildSongModel, go, keyName, semisBetween, targetKeyFor } from '../lib'
 import { transposeKey } from '../music/theory';
 import { Sheet } from '../components/Sheet';
 import { TransitionView } from '../components/TransitionView';
-import { KeySelect } from '../components/Controls';
+import { CapoSelect, DisplayOptions, KeyStepper } from '../components/Controls';
 import { Metronome } from '../components/Metronome';
 import { SectionNav } from '../components/SectionNav';
+import { BottomSheet, Popover } from '../components/Menu';
+
+const GAP = 32; // espaço entre colunas no modo páginas (igual ao CSS)
 
 export function LiveMode({ id, index }: { id: string; index: number }) {
   const { setlists, songs, settings } = useStore();
@@ -14,8 +17,11 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
   const [scrolling, setScrolling] = useState(false);
   const [speed, setSpeed] = useState(3);
   const [simplify, setSimplify] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [metro, setMetro] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [clock, setClock] = useState(() => new Date());
+  const pagesRef = useRef<HTMLDivElement>(null);
+  const paged = settings.columns;
 
   const rows = useMemo(
     () =>
@@ -37,13 +43,47 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
     go(`culto/${id}/${n}`);
   };
 
-  // teclado e pedal (pedais bluetooth geralmente enviam setas / PageUp / PageDown)
+  // volta ao início ao trocar de música e registra como tocada
+  const curId = cur?.song.id;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    pagesRef.current?.scrollTo(0, 0);
+    if (curId) actions.markPlayed(curId);
+  }, [curId, i]);
+
+  // relógio
+  useEffect(() => {
+    const t = setInterval(() => setClock(new Date()), 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  /** Avança/volta uma "página". No fim da música, avançar vai para a próxima. */
+  const page = (dir: 1 | -1) => {
+    const el = pagesRef.current;
+    if (paged && el) {
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      if (dir === 1 && atEnd) return goTo(i + 1);
+      el.scrollBy({ left: dir * (el.clientWidth + GAP), behavior: 'smooth' });
+    } else {
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (dir === 1 && atEnd) return goTo(i + 1);
+      window.scrollBy({ top: dir * window.innerHeight * 0.75, behavior: 'smooth' });
+    }
+  };
+
+  // teclado e pedal Bluetooth: ←/→ trocam de música; ↓/PageDown/espaço viram a página
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input,select,textarea')) return;
       if (e.key === 'ArrowRight') goTo(i + 1);
       else if (e.key === 'ArrowLeft') goTo(i - 1);
-      else if (e.key === 'Escape') go(`repertorio/${id}`);
+      else if (e.key === 'PageDown' || e.key === 'ArrowDown' || e.key === ' ') {
+        e.preventDefault();
+        page(1);
+      } else if (e.key === 'PageUp' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        page(-1);
+      } else if (e.key === 'Escape') go(`repertorio/${id}`);
       else if (e.key === 's' || e.key === 'S') setScrolling((v) => !v);
     };
     window.addEventListener('keydown', onKey);
@@ -64,10 +104,10 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
     };
   }, []);
 
-  // rolagem automática
+  // rolagem automática (modo contínuo)
   const acc = useRef(0);
   useEffect(() => {
-    if (!scrolling) return;
+    if (!scrolling || paged) return;
     let raf = 0;
     let last = performance.now();
     const step = (t: number) => {
@@ -79,15 +119,27 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
         acc.current -= px;
         window.scrollBy(0, px);
       }
-      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) setScrolling(false);
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) setScrolling(false);
       else raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [scrolling, speed]);
+  }, [scrolling, speed, paged]);
 
-  // swipe horizontal para trocar de música
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  // gestos: deslizar troca de música (modo contínuo); toque na parte de baixo/cima vira a página
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onContentClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button,a,input,select,label,.transition,.metronome')) return;
+    if (paged) {
+      const x = e.clientX / window.innerWidth;
+      if (x > 0.6) page(1);
+      else if (x < 0.4) page(-1);
+    } else {
+      const y = e.clientY / window.innerHeight;
+      if (y > 0.6) page(1);
+      else if (y < 0.3) page(-1);
+    }
+  };
 
   if (!list || !cur) {
     return (
@@ -101,21 +153,41 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
   const capo = cur.item.capo ?? 0;
   const semis = semisBetween(cur.model.key, cur.key);
   const shapeKey = transposeKey(cur.key, -capo);
-  const setKey = (v: string) => {
-    actions.saveSetlist({ ...list, items: list.items.map((it) => (it.id === cur.item.id ? { ...it, key: v } : it)) });
-  };
+  const saveItem = (patch: { key?: string; capo?: number }) =>
+    actions.saveSetlist({ ...list, items: list.items.map((it) => (it.id === cur.item.id ? { ...it, ...patch } : it)) });
+
+  const nextCard = next ? (
+    <section className="live-next">
+      <div className="muted small">A seguir</div>
+      <div className="live-next-title">
+        <strong>{next.song.title}</strong> <span className="key-badge">{keyName(next.key)}</span>
+        {(next.item.capo ?? 0) > 0 && <span className="muted small">capo {next.item.capo}</span>}
+      </div>
+      <TransitionView from={cur.key} to={next.key} bpmFrom={cur.song.bpm} bpmTo={next.song.bpm} defaultOpen={!paged} big />
+      <button type="button" className="primary big-btn" onClick={() => goTo(i + 1)}>
+        Próxima: {next.song.title} ▶
+      </button>
+    </section>
+  ) : (
+    <section className="live-next">
+      <div className="muted">Fim do repertório 🙏</div>
+      <button type="button" onClick={() => go(`repertorio/${id}`)}>
+        Sair do modo culto
+      </button>
+    </section>
+  );
 
   return (
     <div
-      className="live"
-      onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+      className={'live' + (paged ? ' paged' : '')}
+      onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() })}
       onTouchEnd={(e) => {
         const s = touch.current;
-        if (!s) return;
+        touch.current = null;
+        if (!s || paged) return;
         const dx = e.changedTouches[0].clientX - s.x;
         const dy = e.changedTouches[0].clientY - s.y;
-        if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 2) goTo(i + (dx < 0 ? 1 : -1));
-        touch.current = null;
+        if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - s.t < 600) goTo(i + (dx < 0 ? 1 : -1));
       }}
     >
       <header className="live-bar">
@@ -125,81 +197,106 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
         <button type="button" className="icon-btn" onClick={() => goTo(i - 1)} disabled={i === 0} aria-label="Música anterior">
           ◀
         </button>
-        <div className="live-title">
+        <button type="button" className="live-title" onClick={() => setListOpen(true)} aria-label="Lista de músicas">
           <span className="muted small">
             {i + 1}/{rows.length}
           </span>{' '}
-          <strong>{cur.song.title}</strong>
-        </div>
+          <strong>{cur.song.title}</strong> <span className="muted small">▾</span>
+        </button>
         <span className="key-badge">{keyName(cur.key)}</span>
-        {capo > 0 && <span className="muted small">capo {capo}</span>}
+        {capo > 0 && <span className="muted small nowrap">capo {capo}</span>}
+        <span className="live-clock muted small" aria-label="Hora">
+          {clock.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+        </span>
+        <Popover label="Aa" title="Ajustes" className="display-btn">
+          {() => (
+            <DisplayOptions
+              settings={settings}
+              simplify={simplify}
+              onSimplify={setSimplify}
+              extra={
+                <>
+                  <div className="opt-row">
+                    <span className="opt-label">Tom</span>
+                    <KeyStepper value={cur.key} onChange={(k) => saveItem({ key: keyName(k) })} original={cur.model.key} />
+                  </div>
+                  <div className="opt-row">
+                    <CapoSelect target={cur.key} capo={capo} onCapo={(n) => saveItem({ capo: n || undefined })} />
+                  </div>
+                  <label className="opt-row check">
+                    <input type="checkbox" checked={settings.columns} onChange={(e) => actions.updateSettings({ columns: e.target.checked })} />
+                    <span>
+                      Modo páginas <span className="muted small">(colunas lado a lado, vira para o lado)</span>
+                    </span>
+                  </label>
+                  <label className="opt-row check">
+                    <input type="checkbox" checked={metro} onChange={(e) => setMetro(e.target.checked)} />
+                    <span>Metrônomo</span>
+                  </label>
+                  {!paged && (
+                    <div className="opt-row">
+                      <span className="opt-label">Rolagem</span>
+                      <input type="range" min={1} max={10} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Velocidade da rolagem" />
+                    </div>
+                  )}
+                  <p className="muted small hint">
+                    Toque na parte de baixo da tela para avançar e em cima para voltar{paged ? ' (no modo páginas: lado direito/esquerdo)' : ''}. Pedal: ↓/PageDown vira a página, →/← troca de música.
+                  </p>
+                </>
+              }
+            />
+          )}
+        </Popover>
         <button type="button" className="icon-btn" onClick={() => goTo(i + 1)} disabled={!next} aria-label="Próxima música">
           ▶
         </button>
-        <button type="button" className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Ajustes" aria-expanded={menu}>
-          ⚙
-        </button>
       </header>
 
-      {menu && (
-        <div className="live-menu">
-          <label className="inline">
-            Tom <KeySelect value={keyName(cur.key)} minor={cur.model.key.minor} onChange={setKey} />
-          </label>
-          <div className="ctl-group">
-            <button type="button" onClick={() => actions.updateSettings({ fontSize: Math.max(11, settings.fontSize - 2) })}>
-              A−
-            </button>
-            <button type="button" onClick={() => actions.updateSettings({ fontSize: Math.min(44, settings.fontSize + 2) })}>
-              A+
-            </button>
-          </div>
-          <div className="ctl-group seg">
-            {(['cifra', 'graus', 'nashville'] as const).map((n) => (
-              <button key={n} type="button" className={settings.notation === n ? 'on' : ''} onClick={() => actions.updateSettings({ notation: n })}>
-                {n === 'cifra' ? 'Cifra' : n === 'graus' ? 'Graus' : 'Nº'}
-              </button>
-            ))}
-          </div>
-          <label className="ctl-check">
-            <input type="checkbox" checked={simplify} onChange={(e) => setSimplify(e.target.checked)} /> Simplificar
-          </label>
-          <button type="button" onClick={() => setMetro(!metro)} aria-pressed={metro}>
-            ♩ Metrônomo
-          </button>
-          <label className="inline">
-            Rolagem
-            <input type="range" min={1} max={10} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
-          </label>
-        </div>
-      )}
-
       {metro && <Metronome key={cur.song.id} bpm={cur.song.bpm} timeSig={cur.song.timeSig} compact />}
-      <SectionNav lines={cur.model.lines} />
-      {(cur.item.notes || cur.song.notes) && <div className="notes live-notes">{[cur.item.notes, cur.song.notes].filter(Boolean).join(' · ')}</div>}
+      <SectionNav lines={cur.model.lines} scope=".live-content" />
 
-      <Sheet lines={cur.model.lines} semis={semis - capo} shapeKey={shapeKey} soundingKey={cur.key} simplify={simplify} notation={settings.notation} fontSize={settings.fontSize} />
+      <div className="live-content" ref={pagesRef} onClick={onContentClick}>
+        {(cur.item.notes || cur.song.notes) && <div className="notes live-notes">{[cur.item.notes, cur.song.notes].filter(Boolean).join(' · ')}</div>}
+        <Sheet
+          lines={cur.model.lines}
+          semis={semis - capo}
+          shapeKey={shapeKey}
+          soundingKey={cur.key}
+          simplify={simplify}
+          notation={settings.notation}
+          fontSize={settings.fontSize}
+          view={settings.view}
+          interactive={false}
+        />
+        {nextCard}
+      </div>
 
-      {next ? (
-        <section className="live-next">
-          <div className="muted small">A seguir</div>
-          <div className="live-next-title">
-            <strong>{next.song.title}</strong> <span className="key-badge">{keyName(next.key)}</span>
-          </div>
-          <TransitionView from={cur.key} to={next.key} bpmFrom={cur.song.bpm} bpmTo={next.song.bpm} defaultOpen big />
-          <button type="button" className="primary big-btn" onClick={() => goTo(i + 1)}>
-            Próxima: {next.song.title} ▶
-          </button>
-        </section>
-      ) : (
-        <section className="live-next">
-          <div className="muted">Fim do repertório 🙏</div>
-        </section>
+      {!paged && (
+        <button type="button" className={'fab' + (scrolling ? ' on' : '')} onClick={() => setScrolling(!scrolling)} aria-label={scrolling ? 'Parar rolagem' : 'Rolar automaticamente'}>
+          {scrolling ? '❚❚' : '⇣'}
+        </button>
       )}
 
-      <button type="button" className={'fab' + (scrolling ? ' on' : '')} onClick={() => setScrolling(!scrolling)} aria-label={scrolling ? 'Parar rolagem' : 'Rolar automaticamente'}>
-        {scrolling ? '❚❚' : '⇣'}
-      </button>
+      <BottomSheet open={listOpen} onClose={() => setListOpen(false)} title={list.name}>
+        <ol className="live-list">
+          {rows.map((r, n) => (
+            <li key={r.item.id}>
+              <button
+                type="button"
+                className={n === i ? 'on' : ''}
+                onClick={() => {
+                  setListOpen(false);
+                  goTo(n);
+                }}
+              >
+                <span className="ll-num">{n + 1}</span>
+                <span className="ll-title">{r.song.title}</span>
+                <span className="key-badge">{keyName(r.key)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </BottomSheet>
     </div>
   );
 }
