@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { actions, type Song, uid, useStore } from '../state/store';
+import { actions, type Song, TAG_SUGGESTIONS, uid, useStore } from '../state/store';
 import { buildSongModel, go, keyName } from '../lib';
 import { KeySelect } from '../components/Controls';
 
@@ -44,6 +44,46 @@ export function SongEditor({ id }: { id: string }) {
           BPM
           <input type="number" min={30} max={250} value={song.bpm ?? ''} onChange={(e) => up({ bpm: e.target.value ? Number(e.target.value) : undefined })} />
         </label>
+        <label>
+          Compasso
+          <select value={song.timeSig ?? '4/4'} onChange={(e) => up({ timeSig: e.target.value === '4/4' ? undefined : e.target.value })}>
+            {['4/4', '3/4', '6/8', '2/4'].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="block">
+        Categorias
+        <div className="chips tag-picker">
+          {[...new Set([...TAG_SUGGESTIONS, ...(song.tags ?? [])])].map((t) => {
+            const on = song.tags?.includes(t);
+            return (
+              <button
+                key={t}
+                type="button"
+                className={'chip' + (on ? ' on' : '')}
+                aria-pressed={on}
+                onClick={() => up({ tags: on ? song.tags!.filter((x) => x !== t) : [...(song.tags ?? []), t] })}
+              >
+                {t}
+              </button>
+            );
+          })}
+          <input
+            className="tag-input"
+            placeholder="+ outra"
+            onKeyDown={(e) => {
+              const v = e.currentTarget.value.trim();
+              if (e.key === 'Enter' && v) {
+                e.preventDefault();
+                if (!song.tags?.includes(v)) up({ tags: [...(song.tags ?? []), v] });
+                e.currentTarget.value = '';
+              }
+            }}
+          />
+        </div>
       </div>
 
       <label className="block">

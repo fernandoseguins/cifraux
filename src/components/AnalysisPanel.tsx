@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { type Chord, type Key, chordToString, keyName } from '../music/theory';
 import { capoOptions, diatonicChords } from '../music/analysis';
 import type { Analysis, SongModel } from '../lib';
+import { transposeChord, transposeKey } from '../music/theory';
+import { GuitarDiagram, PianoDiagram } from './Diagrams';
 
 interface Props {
   model: SongModel;
@@ -10,11 +12,12 @@ interface Props {
   target: Key;
   onApplyFix?: (from: string, to: string) => void;
   onCapo?: (capo: number) => void;
+  capo?: number;
 }
 
-type Tab = 'correcoes' | 'sugestoes' | 'campo';
+type Tab = 'correcoes' | 'sugestoes' | 'acordes' | 'campo';
 
-export function AnalysisPanel({ model, analysis, semis, target, onApplyFix, onCapo }: Props) {
+export function AnalysisPanel({ model, analysis, semis, target, onApplyFix, onCapo, capo = 0 }: Props) {
   const [tab, setTab] = useState<Tab>('correcoes');
   const { issues, suggestions } = analysis;
   const showList = (cs: Chord[]) => cs.map(chordToString).join('  →  ');
@@ -36,8 +39,11 @@ export function AnalysisPanel({ model, analysis, semis, target, onApplyFix, onCa
         <button role="tab" aria-selected={tab === 'sugestoes'} className={tab === 'sugestoes' ? 'on' : ''} onClick={() => setTab('sugestoes')}>
           Harmonia {suggestions.length > 0 && <span className="badge">{suggestions.length}</span>}
         </button>
+        <button role="tab" aria-selected={tab === 'acordes'} className={tab === 'acordes' ? 'on' : ''} onClick={() => setTab('acordes')}>
+          Acordes
+        </button>
         <button role="tab" aria-selected={tab === 'campo'} className={tab === 'campo' ? 'on' : ''} onClick={() => setTab('campo')}>
-          Campo & capo
+          Campo
         </button>
       </div>
 
@@ -81,6 +87,7 @@ export function AnalysisPanel({ model, analysis, semis, target, onApplyFix, onCa
         </div>
       )}
 
+      {tab === 'acordes' && <ChordsTab model={model} semis={semis - capo} shapeKey={transposeKey(target, -capo)} capo={capo} />}
       {tab === 'campo' && <FieldTab target={target} onCapo={onCapo} />}
     </aside>
   );
@@ -127,6 +134,38 @@ function FieldTab({ target, onCapo }: { target: Key; onCapo?: (n: number) => voi
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function ChordsTab({ model, semis, shapeKey, capo }: { model: SongModel; semis: number; shapeKey: Key; capo: number }) {
+  const [inst, setInst] = useState<'violao' | 'teclado'>('violao');
+  const seen = new Map<string, Chord>();
+  for (const c of model.seq) {
+    const t = transposeChord(c, semis, shapeKey);
+    seen.set(chordToString(t), t);
+  }
+  const chords = [...seen.values()];
+  return (
+    <div className="list">
+      <div className="ctl-group seg">
+        <button type="button" className={inst === 'violao' ? 'on' : ''} onClick={() => setInst('violao')}>
+          Violão
+        </button>
+        <button type="button" className={inst === 'teclado' ? 'on' : ''} onClick={() => setInst('teclado')}>
+          Teclado
+        </button>
+      </div>
+      {capo > 0 && inst === 'violao' && <div className="muted small">Formas com capotraste na {capo}ª casa.</div>}
+      <div className={'chord-grid ' + inst}>
+        {chords.map((c) => (
+          <figure key={chordToString(c)} className="chord-fig">
+            <figcaption>{chordToString(c)}</figcaption>
+            {inst === 'violao' ? <GuitarDiagram chord={c} /> : <PianoDiagram chord={c} spelling={shapeKey} size={0.8} />}
+          </figure>
+        ))}
+      </div>
+      <p className="muted small">Acordes com 9ª, 11ª etc. aparecem na forma básica no violão; no teclado mostram todas as notas.</p>
     </div>
   );
 }

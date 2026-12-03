@@ -15,6 +15,12 @@ músicas e receber **sugestões de harmonia** e **correções** da cifra.
 - Modo “Simplificar” (Am7(9) → Am) para quem está começando.
 - Toque num acorde para ver as notas, o grau e a função no tom.
 - “Salvar a cifra no novo tom” reescreve a cifra transposta.
+- **Desenho dos acordes** no violão (respeitando o capo) e no teclado, ao tocar no acorde ou na aba “Acordes”.
+- **Metrônomo** com o BPM da música, compassos 4/4, 3/4, 6/8 e 2/4, pulso visual, modo mudo e *tap tempo*.
+- Atalhos para as partes (Intro, Refrão, Ponte…).
+- Categorias (Adoração, Celebração, Ceia…) com filtro na biblioteca.
+- **Compartilhar por link** (WhatsApp): quem abre o link importa a música, no tom que você está vendo.
+- Imprimir / salvar PDF.
 
 **Análise (painel ao lado da cifra)**
 - **Correções:** acordes não reconhecidos (com palpite de correção), acordes fora do tom
@@ -31,12 +37,15 @@ músicas e receber **sugestões de harmonia** e **correções** da cifra.
 - Entre cada música aparece a **transição sugerida** (dificuldade, distância entre os tons e
   opções: dominante do novo tom, acorde pivô, ii–V–I, subida de ½/1 tom, bVI–bVII–I, nota comum/pad…),
   e um aviso quando o andamento (BPM) muda muito.
-- “Copiar para o grupo da banda”: texto pronto para o WhatsApp.
+- “Copiar lista”: texto pronto para o WhatsApp.
+- **Enviar repertório (link)**: a banda abre o link e recebe o repertório com todas as cifras e tons.
+- **Imprimir / PDF** do repertório inteiro, uma música por página, já nos tons e capos do culto.
 
 **Modo culto**
 - Tela cheia escura, fonte grande, tela sempre acesa.
 - Próxima/anterior com as setas, deslizando o dedo ou pedal Bluetooth (setas ←/→); `S` liga a rolagem automática.
 - No fim de cada música mostra a próxima e a transição já no tom certo.
+- Atalhos para as partes da música e metrônomo no menu ⚙.
 
 Os dados ficam salvos no próprio aparelho. Use **Exportar/Importar backup** na tela de músicas para levar para outro aparelho.
 

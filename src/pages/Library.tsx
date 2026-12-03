@@ -9,13 +9,16 @@ export function Library() {
   const [q, setQ] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
+  const [tag, setTag] = useState('');
+  const allTags = useMemo(() => [...new Set(songs.flatMap((s) => s.tags ?? []))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [songs]);
 
   const list = useMemo(() => {
     const nq = norm(q.trim());
     return [...songs]
+      .filter((s) => !tag || s.tags?.includes(tag))
       .filter((s) => !nq || norm(s.title + ' ' + s.artist).includes(nq) || norm(s.content).includes(nq))
       .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
-  }, [songs, q]);
+  }, [songs, q, tag]);
 
   const importFile = async (f: File) => {
     try {
@@ -36,6 +39,18 @@ export function Library() {
       </div>
       <input className="search" type="search" placeholder="Buscar por título, artista ou trecho da letra…" value={q} onChange={(e) => setQ(e.target.value)} />
 
+      {allTags.length > 0 && (
+        <div className="chips tag-filter">
+          <button type="button" className={'chip' + (!tag ? ' on' : '')} onClick={() => setTag('')}>
+            Todas
+          </button>
+          {allTags.map((t) => (
+            <button key={t} type="button" className={'chip' + (tag === t ? ' on' : '')} onClick={() => setTag(tag === t ? '' : t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
       {list.length === 0 && (
         <p className="empty-note">{songs.length ? 'Nada encontrado.' : 'Nenhuma música ainda. Toque em “Nova cifra” e cole a cifra de um site.'}</p>
       )}
@@ -54,6 +69,7 @@ export function Library() {
                   <span className="muted small">
                     {s.artist}
                     {s.bpm ? ` · ${s.bpm} BPM` : ''}
+                    {s.tags?.length ? ` · ${s.tags.join(', ')}` : ''}
                   </span>
                 </span>
               </a>

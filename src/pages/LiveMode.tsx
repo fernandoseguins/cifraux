@@ -5,6 +5,8 @@ import { transposeKey } from '../music/theory';
 import { Sheet } from '../components/Sheet';
 import { TransitionView } from '../components/TransitionView';
 import { KeySelect } from '../components/Controls';
+import { Metronome } from '../components/Metronome';
+import { SectionNav } from '../components/SectionNav';
 
 export function LiveMode({ id, index }: { id: string; index: number }) {
   const { setlists, songs, settings } = useStore();
@@ -13,6 +15,7 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
   const [speed, setSpeed] = useState(3);
   const [simplify, setSimplify] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [metro, setMetro] = useState(false);
 
   const rows = useMemo(
     () =>
@@ -161,6 +164,9 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
           <label className="ctl-check">
             <input type="checkbox" checked={simplify} onChange={(e) => setSimplify(e.target.checked)} /> Simplificar
           </label>
+          <button type="button" onClick={() => setMetro(!metro)} aria-pressed={metro}>
+            ♩ Metrônomo
+          </button>
           <label className="inline">
             Rolagem
             <input type="range" min={1} max={10} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
@@ -168,6 +174,8 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
         </div>
       )}
 
+      {metro && <Metronome key={cur.song.id} bpm={cur.song.bpm} timeSig={cur.song.timeSig} compact />}
+      <SectionNav lines={cur.model.lines} />
       {(cur.item.notes || cur.song.notes) && <div className="notes live-notes">{[cur.item.notes, cur.song.notes].filter(Boolean).join(' · ')}</div>}
 
       <Sheet lines={cur.model.lines} semis={semis - capo} shapeKey={shapeKey} soundingKey={cur.key} simplify={simplify} notation={settings.notation} fontSize={settings.fontSize} />

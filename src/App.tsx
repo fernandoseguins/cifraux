@@ -6,9 +6,11 @@ import { SongEditor } from './pages/SongEditor';
 import { SongPage } from './pages/SongPage';
 import { SetlistPage, SetlistsPage } from './pages/Setlists';
 import { LiveMode } from './pages/LiveMode';
+import { Receive } from './pages/Receive';
+import { PrintSetlist } from './pages/PrintSetlist';
 
 export function App() {
-  const { path } = useRoute();
+  const { path, query } = useRoute();
   const { settings } = useStore();
   const [section = '', a = '', b = ''] = path;
   const live = section === 'culto';
@@ -24,6 +26,8 @@ export function App() {
   else if (section === 'editar') page = <SongEditor key={a} id={a} />;
   else if (section === 'repertorios') page = <SetlistsPage />;
   else if (section === 'repertorio') page = <SetlistPage key={a} id={a} />;
+  else if (section === 'receber') page = <Receive data={query.get('d') ?? ''} />;
+  else if (section === 'imprimir') page = <PrintSetlist key={a} id={a} />;
   else if (live) page = <LiveMode id={a} index={Number(b) || 0} />;
   else page = <Library />;
 
@@ -31,7 +35,7 @@ export function App() {
 
   return (
     <>
-      <nav className="topnav">
+      <nav className="topnav no-print">
         <a className="brand" href="#/">
           <span className="brand-mark">♪</span> CifraUX
         </a>

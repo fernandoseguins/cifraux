@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { type Chord, type Key, chordNotes, chordToString } from '../music/theory';
 import { type SheetLine, renderChordLine } from '../music/sheet';
 import { diatonicChords, nashvilleFor, romanFor } from '../music/analysis';
+import { GuitarDiagram, PianoDiagram } from './Diagrams';
 import type { Settings } from '../state/store';
 
 interface Props {
@@ -33,7 +34,11 @@ export function Sheet({ lines, semis, shapeKey, soundingKey, simplify, notation,
             el = <div className="sl-empty" />;
             break;
           case 'section':
-            el = <div className="sl-section">{l.text}</div>;
+            el = (
+              <div className="sl-section" data-line={i}>
+                {l.text}
+              </div>
+            );
             break;
           case 'lyrics':
             el = <div className="sl-lyrics">{l.text}</div>;
@@ -44,7 +49,7 @@ export function Sheet({ lines, semis, shapeKey, soundingKey, simplify, notation,
           case 'chords': {
             const segs = renderChordLine(l, { semis, targetKey: shapeKey, simplify, label });
             el = (
-              <div className="sl-chords">
+              <div className="sl-chords" data-line={l.prefix ? i : undefined}>
                 {segs.map((s, j) =>
                   s.chord ? (
                     <button
@@ -99,6 +104,10 @@ function ChordInfo({ chord, shapeKey, semisCapo, onClose }: { chord: Chord; shap
       </div>
       {d && <div className="muted">Função no tom: {d.func}</div>}
       {semisCapo !== 0 && <div className="muted">Com capotraste: forma exibida; o som real está {((semisCapo % 12) + 12) % 12} semitons acima.</div>}
+      <div className="ci-diagrams">
+        <GuitarDiagram chord={chord} />
+        <PianoDiagram chord={chord} spelling={shapeKey} />
+      </div>
     </div>
   );
 }

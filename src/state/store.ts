@@ -9,6 +9,8 @@ export interface Song {
   artist: string;
   key: string; // tom original da cifra (ex.: "G", "Em"). Vazio = detectar
   bpm?: number;
+  timeSig?: string; // "4/4", "3/4", "6/8"
+  tags?: string[]; // categorias: Adoração, Celebração, Ceia…
   content: string;
   notes?: string;
   updatedAt: number;
@@ -45,6 +47,8 @@ export interface State {
 
 const STORAGE_KEY = 'cifraux:v1';
 const DEFAULT_SETTINGS: Settings = { fontSize: 17, notation: 'cifra', theme: 'auto' };
+
+export const TAG_SUGGESTIONS = ['Adoração', 'Celebração', 'Ceia', 'Ofertório', 'Abertura', 'Hino', 'Batismo', 'Natal', 'Páscoa', 'Infantil'];
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -121,6 +125,15 @@ export const actions = {
   },
   exportBackup(): string {
     return JSON.stringify({ app: 'cifraux', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
+  },
+  /** Recebe músicas/repertório compartilhados por link. Músicas com o mesmo id são atualizadas. */
+  importShared(songs: Song[], setlist?: Setlist) {
+    const map = new Map(state.songs.map((s) => [s.id, s]));
+    for (const s of songs) map.set(s.id, { ...s, updatedAt: Date.now() });
+    const lists = setlist
+      ? [...state.setlists.filter((l) => l.id !== setlist.id), { ...setlist, updatedAt: Date.now() }]
+      : state.setlists;
+    set({ ...state, songs: [...map.values()], setlists: lists });
   },
   importBackup(json: string): { songs: number; setlists: number } {
     const data = JSON.parse(json) as Partial<State>;

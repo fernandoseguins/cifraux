@@ -259,3 +259,13 @@ export function transposeText(text: string, semis: number, fromKey: Key | null):
     })
     .join('\n');
 }
+
+/** Partes da música (Intro, Refrão…) para navegação rápida. */
+export function sectionsOf(lines: SheetLine[]): { line: number; label: string }[] {
+  const out: { line: number; label: string }[] = [];
+  lines.forEach((l, i) => {
+    if (l.kind === 'section') out.push({ line: i, label: l.text });
+    else if (l.kind === 'chords' && l.prefix) out.push({ line: i, label: l.prefix.replace(/^\[|\]$|:$/g, '') });
+  });
+  return out;
+}

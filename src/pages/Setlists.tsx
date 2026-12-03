@@ -4,6 +4,7 @@ import { buildSongModel, formatDate, go, keyName, targetKeyFor } from '../lib';
 import { parseKey } from '../music/theory';
 import { KeySelect } from '../components/Controls';
 import { TransitionView } from '../components/TransitionView';
+import { shareLink, shareOrCopy } from '../state/share';
 
 function nextSunday(): string {
   const d = new Date();
@@ -50,6 +51,7 @@ export function SetlistPage({ id }: { id: string }) {
   const list = setlists.find((l) => l.id === id);
   const [pick, setPick] = useState('');
   const [copied, setCopied] = useState(false);
+  const [linkMsg, setLinkMsg] = useState('');
   const models = useMemo(() => new Map(songs.map((s) => [s.id, buildSongModel(s)])), [songs]);
 
   if (!list) return <div className="page">Repertório não encontrado. <a href="#/repertorios">Voltar</a></div>;
@@ -107,10 +109,29 @@ export function SetlistPage({ id }: { id: string }) {
           }}
           disabled={!rows.length}
         >
-          {copied ? 'Copiado ✔' : 'Copiar para o grupo da banda'}
+          {copied ? 'Copiado ✔' : 'Copiar lista'}
+        </button>
+        <button
+          type="button"
+          disabled={!rows.length}
+          onClick={async () => {
+            // envia as cifras originais + o repertório (com o tom de cada música)
+            const shared = rows.flatMap((r) => (r.song && r.model ? [r.song] : []));
+            const r = await shareOrCopy(list.name, shareText(), await shareLink({ v: 1, songs: shared, setlist: list }));
+            if (r === 'copied') {
+              setLinkMsg('Link copiado! Cole no grupo da banda: quem abrir recebe o repertório com as cifras.');
+              setTimeout(() => setLinkMsg(''), 4000);
+            }
+          }}
+        >
+          Enviar repertório (link)
+        </button>
+        <button type="button" disabled={!rows.length} onClick={() => go(`imprimir/${list.id}`)}>
+          Imprimir / PDF
         </button>
       </div>
 
+      {linkMsg && <div className="toast">{linkMsg}</div>}
       <ol className="setlist">
         {rows.map(({ item, song, model, key }, idx) => {
           const next = rows[idx + 1];

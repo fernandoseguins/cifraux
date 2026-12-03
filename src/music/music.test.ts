@@ -159,3 +159,37 @@ describe('transições', () => {
     expect(p).toBeTruthy();
   });
 });
+
+import { guitarShape, pianoVoicing } from './diagrams';
+
+describe('desenhos de acordes', () => {
+  it('formas abertas e com pestana', () => {
+    expect(guitarShape(C('G'))!.frets).toEqual([3, 2, 0, 0, 0, 3]);
+    expect(guitarShape(C('D/F#'))!.frets).toEqual([2, null, 0, 2, 3, 2]);
+    const f = guitarShape(C('F'))!;
+    expect(f.frets).toEqual([1, 3, 3, 2, 1, 1]);
+    expect(f.barre).toBe(1);
+    const bm = guitarShape(C('Bm'))!;
+    expect(bm.frets).toEqual([null, 2, 4, 4, 3, 2]);
+    expect(guitarShape(C('C#m7'))!.frets).toEqual([null, 4, 6, 4, 5, 4]);
+    expect(guitarShape(C('Am7(9)'))!.simplified).toBe(true);
+    expect(guitarShape(C('Bm7(b5)'))!.frets).toEqual([null, 2, 3, 2, 3, null]);
+  });
+  it('teclado em posição fechada', () => {
+    expect(pianoVoicing(C('Cadd9')).notes).toEqual([0, 2, 4, 7]);
+    expect(pianoVoicing(C('G/B'))).toEqual({ notes: [7, 11, 14], bass: 11 });
+  });
+});
+
+import { decodeShare, encodeShare } from '../state/share';
+
+describe('compartilhar por link', () => {
+  it('codifica e decodifica', async () => {
+    const song = { id: 'a1', title: 'Teste ç', artist: '', key: 'G', content: SONG, updatedAt: 1 };
+    const enc = await encodeShare({ v: 1, songs: [song] });
+    expect(enc).toMatch(/^[A-Za-z0-9_-]+$/);
+    const big = await encodeShare({ v: 1, songs: [{ ...song, content: SONG.repeat(6) }] });
+    expect(big.length).toBeLessThan(SONG.length * 2); // compacta bem cifras reais
+    expect((await decodeShare(enc)).songs[0]).toEqual(song);
+  });
+});
