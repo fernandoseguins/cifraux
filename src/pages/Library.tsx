@@ -86,7 +86,26 @@ export function Library() {
         </div>
       )}
       {list.length === 0 && (
-        <p className="empty-note">{songs.length ? 'Nada encontrado.' : 'Nenhuma música ainda. Toque em “Nova cifra” e cole a cifra de um site.'}</p>
+        <div className="empty-card">
+          {songs.length && q.trim() ? (
+            <>
+              <strong>“{q.trim()}” não está na sua biblioteca</strong>
+              <p className="muted">Procure a cifra na internet e cole no app.</p>
+              <button type="button" className="primary" onClick={() => go(`editar/nova?titulo=${encodeURIComponent(q.trim())}`)}>
+                Buscar “{q.trim()}” na internet
+              </button>
+            </>
+          ) : songs.length ? (
+            <p className="muted">Nada encontrado.</p>
+          ) : (
+            <>
+              <strong>Nenhuma música ainda</strong>
+              <button type="button" className="primary" onClick={() => go('editar/nova')}>
+                + Adicionar a primeira
+              </button>
+            </>
+          )}
+        </div>
       )}
       <ul className="song-list">
         {list.map((s) => {

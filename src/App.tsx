@@ -9,6 +9,7 @@ import { LiveMode } from './pages/LiveMode';
 import { Receive } from './pages/Receive';
 import { PrintSetlist } from './pages/PrintSetlist';
 import { ToastHost } from './components/Toast';
+import { takeShared } from './lib';
 
 export function App() {
   const { path, query } = useRoute();
@@ -24,7 +25,7 @@ export function App() {
 
   let page: React.ReactNode;
   if (section === 'musica') page = <SongPage key={a} id={a} />;
-  else if (section === 'editar') page = <SongEditor key={a} id={a} />;
+  else if (section === 'editar') page = <SongEditor key={a} id={a} initialTitle={query.get('titulo') ?? ''} initialText={a === 'nova' ? takeShared() : ''} />;
   else if (section === 'repertorios') page = <SetlistsPage />;
   else if (section === 'repertorio') page = <SetlistPage key={a} id={a} />;
   else if (section === 'receber') page = <Receive data={query.get('d') ?? ''} />;

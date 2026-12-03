@@ -1835,3 +1835,38 @@ main.wide {
     padding-right: 0.6rem;
   }
 }
+
+/* procurar cifra na internet */
+.find-online {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.8rem 1rem;
+  margin: 1rem 0 0;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.fo-link {
+  text-decoration: none;
+  color: var(--text);
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.fo-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.find-collapsed {
+  margin-top: 0.8rem;
+}
+.find-collapsed summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.form-sub { margin: 1.4rem 0 0.5rem; font-size: 1rem; }

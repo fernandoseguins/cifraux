@@ -155,3 +155,40 @@ export function friendlyDate(iso: string): string {
   const wd = d.toLocaleDateString('pt-BR', { weekday: 'long' });
   return `${diff > 0 && diff < 7 ? wd + ', ' : ''}${formatDate(iso).slice(0, 5)}`;
 }
+
+// ---------------------------------------------------------------- compartilhar para o app (Android)
+
+const SHARED_KEY = 'cifraux:shared';
+
+/**
+ * Quando o app instalado recebe um "Compartilhar" de outro app (manifest share_target),
+ * ele abre com ?title=&text=&url= — guardamos o texto e abrimos o editor.
+ */
+export function captureShareTarget() {
+  const p = new URLSearchParams(location.search);
+  const text = [p.get('text'), p.get('url')].filter(Boolean).join('\n');
+  if (!p.has('text') && !p.has('url') && !p.has('title')) return;
+  try {
+    sessionStorage.setItem(SHARED_KEY, text);
+  } catch {
+    /* ignore */
+  }
+  const title = p.get('title') ?? '';
+  history.replaceState(null, '', location.pathname + `#/editar/nova${title ? `?titulo=${encodeURIComponent(title)}` : ''}`);
+}
+
+export function takeShared(): string {
+  try {
+    return sessionStorage.getItem(SHARED_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function clearShared() {
+  try {
+    sessionStorage.removeItem(SHARED_KEY);
+  } catch {
+    /* ignore */
+  }
+}
