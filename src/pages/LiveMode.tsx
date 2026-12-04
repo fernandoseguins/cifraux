@@ -8,6 +8,8 @@ import { CapoSelect, DisplayOptions, KeyStepper } from '../components/Controls';
 import { Metronome } from '../components/Metronome';
 import { SectionNav } from '../components/SectionNav';
 import { BottomSheet, Popover } from '../components/Menu';
+import { toast } from '../components/Toast';
+import { activeLeader, publishLive, setFollowing, setMyName, startLeading, stopLeading, useSync } from '../state/sync';
 
 const GAP = 32; // espaço entre colunas no modo páginas (igual ao CSS)
 
@@ -22,6 +24,8 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
   const [clock, setClock] = useState(() => new Date());
   const pagesRef = useRef<HTMLDivElement>(null);
   const paged = settings.columns;
+  const sync = useSync();
+  const leader = activeLeader(sync);
 
   const rows = useMemo(
     () =>
@@ -37,9 +41,13 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
   const i = Math.min(Math.max(0, index), Math.max(0, rows.length - 1));
   const cur = rows[i];
   const next = rows[i + 1];
-  const goTo = (n: number) => {
+  const goTo = (n: number, auto = false) => {
     if (n < 0 || n >= rows.length) return;
     setScrolling(false);
+    if (!auto && sync.following && leader) {
+      setFollowing(false);
+      toast(`Você parou de acompanhar ${leader.name}.`);
+    }
     go(`culto/${id}/${n}`);
   };
 
@@ -50,6 +58,63 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
     pagesRef.current?.scrollTo(0, 0);
     if (curId) actions.markPlayed(curId);
   }, [curId, i]);
+
+  // ---------------------------------------------------------------- banda: conduzir / acompanhar
+  /** Linha da cifra que está no topo da tela (ou na coluna visível, no modo páginas). */
+  const topLine = (): number => {
+    const box = pagesRef.current;
+    if (!box) return 0;
+    const bar = document.querySelector('.live-bar')?.getBoundingClientRect().bottom ?? 0;
+    const left = box.getBoundingClientRect().left;
+    for (const el of box.querySelectorAll<HTMLElement>('[data-li]')) {
+      const r = el.getBoundingClientRect();
+      if (paged ? r.left >= left - 4 : r.bottom > bar + 4) return Number(el.dataset.li);
+    }
+    return 0;
+  };
+  const scrollToLine = (line: number) => {
+    const box = pagesRef.current;
+    const el = box?.querySelector<HTMLElement>(`[data-li="${line}"]`);
+    if (!box) return;
+    if (!el || line === 0) {
+      if (paged) box.scrollTo({ left: 0, behavior: 'smooth' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (paged) {
+      const x = el.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+      const step = box.clientWidth + GAP;
+      box.scrollTo({ left: Math.floor(x / step) * step, behavior: 'smooth' });
+    } else {
+      const bar = document.querySelector('.live-bar')?.getBoundingClientRect().height ?? 0;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - bar - 28, behavior: 'smooth' });
+    }
+  };
+
+  // líder: publica a música atual e a rolagem
+  useEffect(() => {
+    if (!sync.leading) return;
+    publishLive({ setlistId: id, index: i, line: 0 });
+    const box = pagesRef.current;
+    const on = () => publishLive({ setlistId: id, index: i, line: topLine() });
+    window.addEventListener('scroll', on, { passive: true });
+    box?.addEventListener('scroll', on, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', on);
+      box?.removeEventListener('scroll', on);
+    };
+  }, [sync.leading, id, i, paged]);
+
+  // seguidor: vai para a mesma música e acompanha a rolagem
+  useEffect(() => {
+    if (!sync.following || !leader) return;
+    if (leader.setlistId !== id || leader.index !== i) {
+      if (setlists.some((l) => l.id === leader.setlistId)) go(`culto/${leader.setlistId}/${leader.index}`);
+      return;
+    }
+    const t = setTimeout(() => scrollToLine(leader.line), 60);
+    return () => clearTimeout(t);
+  }, [sync.following, leader?.at, leader?.setlistId, leader?.index, leader?.line, id, i]);
 
   // relógio
   useEffect(() => {
@@ -208,6 +273,51 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
         <span className="live-clock muted small" aria-label="Hora">
           {clock.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         </span>
+        {sync.band && (
+          <Popover label="📡" title="Banda" className={'sync-pop' + (sync.leading || (sync.following && leader) ? ' active' : '')}>
+            {(close) => (
+              <div className="live-sync">
+                <strong>{sync.band!.name}</strong>
+                {sync.leading ? (
+                  <>
+                    <p className="small">Você está conduzindo: os celulares que acompanham seguem sua música e sua rolagem.</p>
+                    <button type="button" onClick={() => (stopLeading(), close())}>
+                      Parar de conduzir
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {leader && (
+                      <label className="opt-row check">
+                        <input type="checkbox" checked={sync.following} onChange={(e) => setFollowing(e.target.checked)} />
+                        <span>
+                          Acompanhar <strong>{leader.name}</strong>
+                        </span>
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className={leader ? '' : 'primary'}
+                      onClick={() => {
+                        if (!sync.me) {
+                          const n = prompt('Seu nome (aparece para a banda):');
+                          if (!n?.trim()) return;
+                          setMyName(n);
+                        }
+                        startLeading({ setlistId: id, index: i, line: topLine() });
+                        close();
+                        toast('Você está conduzindo a banda.');
+                      }}
+                    >
+                      Conduzir a banda
+                    </button>
+                    {sync.status !== 'online' && <p className="muted small">{sync.status === 'offline' ? 'Sem internet no momento.' : 'Conectando…'}</p>}
+                  </>
+                )}
+              </div>
+            )}
+          </Popover>
+        )}
         <Popover label="Aa" title="Ajustes" className="display-btn">
           {() => (
             <DisplayOptions
@@ -275,6 +385,21 @@ export function LiveMode({ id, index }: { id: string; index: number }) {
         <button type="button" className={'fab' + (scrolling ? ' on' : '')} onClick={() => setScrolling(!scrolling)} aria-label={scrolling ? 'Parar rolagem' : 'Rolar automaticamente'}>
           {scrolling ? '❚❚' : '⇣'}
         </button>
+      )}
+
+      {sync.following && (
+        <div className="follow-chip no-print" role="status">
+          {leader ? (
+            <span>
+              📡 Acompanhando <strong>{leader.name}</strong>
+            </span>
+          ) : (
+            <span className="muted">O líder encerrou</span>
+          )}
+          <button type="button" onClick={() => setFollowing(false)}>
+            {leader ? 'Soltar' : 'OK'}
+          </button>
+        </div>
       )}
 
       <BottomSheet open={listOpen} onClose={() => setListOpen(false)} title={list.name}>

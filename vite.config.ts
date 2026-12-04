@@ -5,4 +5,6 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  // o SDK do Firebase (~580 kB) fica num arquivo separado, carregado só quando a banda é usada
+  build: { chunkSizeWarningLimit: 700 },
 });

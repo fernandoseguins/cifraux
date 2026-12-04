@@ -56,29 +56,29 @@ export function Sheet({ lines, semis, shapeKey, soundingKey, simplify, notation,
     const l = lines[i];
     switch (l.kind) {
       case 'empty':
-        return <div key={i} className="sl-empty" />;
+        return <div key={i} data-li={i} className="sl-empty" />;
       case 'section':
         return (
-          <div key={i} className="sl-section" data-line={i}>
+          <div key={i} data-li={i} className="sl-section" data-line={i}>
             {l.text}
           </div>
         );
       case 'lyrics':
         return (
-          <div key={i} className="sl-lyrics">
+          <div key={i} data-li={i} className="sl-lyrics">
             {view === 'letra' ? l.text.trim() : l.text}
           </div>
         );
       case 'tab':
         return (
-          <div key={i} className="sl-tab">
+          <div key={i} data-li={i} className="sl-tab">
             {l.text}
           </div>
         );
       case 'chords': {
         const segs = renderChordLine(l, { semis, targetKey: shapeKey, simplify, label });
         return (
-          <div key={i} className="sl-chords" data-line={l.prefix ? i : undefined}>
+          <div key={i} data-li={i} className="sl-chords" data-line={l.prefix ? i : undefined}>
             {segs.map((s, j) =>
               s.chord ? (
                 interactive ? (
@@ -123,7 +123,7 @@ export function Sheet({ lines, semis, shapeKey, soundingKey, simplify, notation,
     <div className={`sheet view-${view}${columns ? ' cols' : ''}`} style={{ fontSize }}>
       {blocks.map((b) =>
         b.kind === 'pair' ? (
-          <div key={b.i} className="sl-pair">
+          <div key={b.i} data-li={b.i} className="sl-pair">
             {renderLine(b.i)}
             {renderLine(b.i + 1)}
             {info?.line === b.i && popup}

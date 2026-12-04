@@ -1120,7 +1120,7 @@ main.wide {
   }
   .bottomnav {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
     position: fixed;
     left: 0;
     right: 0;
@@ -1870,3 +1870,133 @@ main.wide {
   font-size: 0.9rem;
 }
 .form-sub { margin: 1.4rem 0 0.5rem; font-size: 1rem; }
+
+/* ---------------------------------------------------------------- banda (sincronização) */
+.band-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.band-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+.band-cards .band-card {
+  margin: 0;
+}
+.band-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.band-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.band-code {
+  align-items: center;
+  text-align: center;
+}
+.big-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 2.4rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  color: var(--chord);
+}
+.code-input {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+.sync-status.online {
+  color: #2e9d5b;
+}
+.sync-status.offline,
+.sync-status.connecting {
+  color: var(--muted);
+}
+.sync-status.error {
+  color: var(--danger, #c0392b);
+}
+.tn-link .dot {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  margin-left: 0.35em;
+  vertical-align: middle;
+  background: var(--muted);
+}
+.tn-link .dot.online {
+  background: #2e9d5b;
+}
+.tn-link .dot.error {
+  background: #c0392b;
+}
+.live-banner {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.live-banner .primary {
+  background: var(--accent-ink);
+  color: var(--accent);
+  border-color: transparent;
+}
+.live-banner .ghost {
+  color: inherit;
+  background: none;
+  border: none;
+}
+.live-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 230px;
+}
+.live-sync p {
+  margin: 0;
+}
+.sync-pop.active > button {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.follow-chip {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.4rem 0.3rem 0.9rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.follow-chip button {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+}

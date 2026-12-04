@@ -13,6 +13,7 @@ export interface Song {
   tags?: string[]; // categorias: Adoração, Celebração, Ceia…
   singerKeys?: Record<string, string>; // tom de cada ministro/cantor: { "Ana": "A" }
   lastPlayed?: number; // última vez usada no modo culto
+  demo?: boolean; // música de exemplo (não é enviada para a banda)
   content: string;
   notes?: string;
   updatedAt: number;
@@ -73,7 +74,7 @@ function load(): State {
   } catch {
     /* sem armazenamento disponível */
   }
-  return { songs: DEMO_SONGS.map((s) => ({ ...s, id: uid(), updatedAt: Date.now() })), setlists: [], settings: DEFAULT_SETTINGS };
+  return { songs: DEMO_SONGS.map((s) => ({ ...s, demo: true, id: uid(), updatedAt: Date.now() })), setlists: [], settings: DEFAULT_SETTINGS };
 }
 
 let state: State = load();
@@ -93,6 +94,12 @@ function set(next: State) {
   listeners.forEach((l) => l());
 }
 
+/** Observa qualquer mudança no estado (usado pela sincronização). */
+export function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
 export function useStore(): State {
   return useSyncExternalStore(
     (l) => {
@@ -106,7 +113,7 @@ export function useStore(): State {
 export const actions = {
   saveSong(song: Song) {
     const exists = state.songs.some((s) => s.id === song.id);
-    const updated = { ...song, updatedAt: Date.now() };
+    const updated = { ...song, demo: undefined, updatedAt: Date.now() };
     set({ ...state, songs: exists ? state.songs.map((s) => (s.id === song.id ? updated : s)) : [...state.songs, updated] });
   },
   markPlayed(id: string) {
@@ -114,7 +121,13 @@ export const actions = {
   },
   /** Restaura um estado anterior (usado pelo "Desfazer"). */
   restore(prev: State) {
-    set(prev);
+    // o que voltou ganha data nova, para a banda também receber o "desfazer"
+    const now = Date.now();
+    const bump = <T extends { id: string; updatedAt: number }>(old: T[], cur: T[]) => {
+      const c = new Map(cur.map((x) => [x.id, x]));
+      return old.map((x) => (c.get(x.id) === x ? x : { ...x, updatedAt: now }));
+    };
+    set({ ...prev, songs: bump(prev.songs, state.songs), setlists: bump(prev.setlists, state.setlists) });
   },
   snapshot(): State {
     return state;
@@ -136,6 +149,24 @@ export const actions = {
   },
   deleteSetlist(id: string) {
     set({ ...state, setlists: state.setlists.filter((s) => s.id !== id) });
+  },
+  /** Aplica mudanças vindas da banda (sincronização) sem alterar as datas. */
+  applyRemote(r: { songs?: Song[]; deleteSongs?: string[]; setlists?: Setlist[]; deleteSetlists?: string[] }) {
+    let songs = state.songs;
+    let setlists = state.setlists;
+    if (r.songs?.length || r.deleteSongs?.length) {
+      const map = new Map(songs.map((s) => [s.id, s]));
+      for (const s of r.songs ?? []) map.set(s.id, { ...s, lastPlayed: map.get(s.id)?.lastPlayed ?? s.lastPlayed });
+      for (const id of r.deleteSongs ?? []) map.delete(id);
+      songs = [...map.values()];
+    }
+    if (r.setlists?.length || r.deleteSetlists?.length) {
+      const map = new Map(setlists.map((s) => [s.id, s]));
+      for (const l of r.setlists ?? []) map.set(l.id, l);
+      for (const id of r.deleteSetlists ?? []) map.delete(id);
+      setlists = [...map.values()];
+    }
+    if (songs !== state.songs || setlists !== state.setlists) set({ ...state, songs, setlists });
   },
   updateSettings(patch: Partial<Settings>) {
     set({ ...state, settings: { ...state.settings, ...patch } });

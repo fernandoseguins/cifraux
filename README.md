@@ -86,3 +86,10 @@ src/pages/                telas (Músicas, Editor, Música, Repertórios, Modo c
 src/components/           cifra, controles, painel de análise, transições
 src/state/store.ts        armazenamento local + backup
 ```
+
+## Banda conectada (vários celulares)
+
+- **Banda** (menu inferior): crie uma banda e envie o código/link para a equipe, ou entre com o código de 6 letras.
+- Cifras e repertórios ficam **iguais em todos os aparelhos**: o que alguém cria, edita ou apaga aparece para os outros (funciona offline e envia quando a internet volta). As músicas de exemplo não são enviadas.
+- **No culto**: quem conduz abre o Modo culto, toca em 📡 → **Conduzir a banda**. Nos outros celulares aparece “Acompanhar”: a tela vai sozinha para a mesma música, no mesmo tom, e acompanha a rolagem do líder. Trocar de música manualmente solta o acompanhamento.
+- Tecnologia: Firebase Firestore (regras em `firestore.rules`). Para testar localmente: `npx firebase-tools emulators:start --only firestore --project demo-cifraux` e `VITE_FIRESTORE_EMULATOR=127.0.0.1:8080 npm run dev`.
