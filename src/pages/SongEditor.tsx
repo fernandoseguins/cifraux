@@ -6,6 +6,7 @@ import { Sheet } from '../components/Sheet';
 import { toast, withUndo } from '../components/Toast';
 import { cleanPasted } from '../music/sheet';
 import { FindOnline } from '../components/FindOnline';
+import type { ImportedSheet } from '../state/cifraApi';
 
 const EMPTY: Song = { id: '', title: '', artist: '', key: '', content: '', updatedAt: 0 };
 
@@ -22,6 +23,8 @@ export function SongEditor({ id, initialTitle = '', initialText = '' }: { id: st
   });
   const model = useMemo(() => buildSongModel(song), [song.content, song.key]);
   const [preview, setPreview] = useState(false);
+  const [imported, setImported] = useState<{ site: string; url: string; title: string; artist: string; before: Song } | null>(null);
+  const [findOpen, setFindOpen] = useState(() => !song.content.trim());
   useEffect(() => {
     if (initialText) {
       clearShared();
@@ -45,6 +48,40 @@ export function SongEditor({ id, initialTitle = '', initialText = '' }: { id: st
     up(patch);
     setPreview(false);
     toast(info.length ? `Cifra colada e limpa (${info.join(', ')}).` : 'Cifra colada.');
+  };
+
+  /** Cifra trazida pelo servidor de busca: preenche o editor e mostra a prévia para conferir. */
+  const applyImported = (sheet: ImportedSheet) => {
+    const r = cleanPasted(sheet.content);
+    const capo = sheet.capo || r.capo || 0;
+    const key = capo ? '' : sheet.key || r.key || '';
+    const capoNote = capo ? `Cifra original com capotraste na ${capo}ª casa.` : '';
+    const before = imported?.before ?? song;
+    const baseNotes = (before.notes ?? '').replace(/\s*Cifra original com capotraste na \d+ª casa\.\s*/g, ' ').trim();
+    // título e artista digitados por você ficam; os que vieram de outra versão são trocados
+    const title = song.title.trim() && song.title !== imported?.title ? song.title : before.title.trim() || sheet.title;
+    const artist = song.artist.trim() && song.artist !== imported?.artist ? song.artist : before.artist.trim() || sheet.artist;
+    setSong((s) => ({
+      ...s,
+      title,
+      artist,
+      key,
+      content: r.content,
+      source: sheet.url,
+      notes: [baseNotes, capoNote].filter(Boolean).join(' ') || undefined,
+    }));
+    setImported({ site: sheet.site, url: sheet.url, title, artist, before });
+    setPreview(true);
+    const info = [key && `tom ${key}`, capo && `capo ${capo}`].filter(Boolean).join(', ');
+    toast(`Cifra trazida do ${sheet.site || 'site'}${info ? ` (${info})` : ''}. Confira e salve.`);
+    requestAnimationFrame(() => document.querySelector('.import-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+
+  const undoImport = () => {
+    if (!imported) return;
+    setSong(imported.before);
+    setImported(null);
+    setPreview(false);
   };
 
   const pasteFromClipboard = async () => {
@@ -83,15 +120,37 @@ export function SongEditor({ id, initialTitle = '', initialText = '' }: { id: st
         </label>
       </div>
 
-      {!song.content.trim() ? (
-        <FindOnline title={song.title} artist={song.artist} onPaste={pasteFromClipboard} />
-      ) : (
-        <details className="find-collapsed">
-          <summary>Procurar outra versão na internet</summary>
-          <FindOnline title={song.title} artist={song.artist} onPaste={pasteFromClipboard} />
-        </details>
-      )}
+      <details className="find-collapsed" open={findOpen} onToggle={(e) => setFindOpen(e.currentTarget.open)}>
+        <summary>{song.content.trim() ? 'Procurar outra versão na internet' : 'Procurar a cifra na internet'}</summary>
+        <FindOnline
+          title={song.title}
+          artist={song.artist}
+          onPaste={pasteFromClipboard}
+          onImport={applyImported}
+          autoStart={!existing && !initialText && !!initialTitle.trim()}
+          currentUrl={song.source}
+        />
+      </details>
 
+      {imported && (
+        <div className="import-review">
+          <span>
+            <strong>Confira a cifra</strong> trazida do{' '}
+            <a href={imported.url} target="_blank" rel="noopener noreferrer">
+              {imported.site || 'site'} ↗
+            </a>
+            . Se estiver certa, toque em <strong>Salvar</strong>.
+          </span>
+          <span className="row">
+            <button type="button" className="primary" onClick={save}>
+              ✓ Salvar
+            </button>
+            <button type="button" onClick={undoImport}>
+              Desfazer
+            </button>
+          </span>
+        </div>
+      )}
 
       <label className="block">
         Cifra

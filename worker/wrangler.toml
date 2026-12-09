@@ -1,0 +1,5 @@
+# Opcional: publicar pela linha de comando com `npx wrangler deploy` (dentro desta pasta).
+# O mais simples é colar cifra-worker.js no painel da Cloudflare (veja o README).
+name = "cifraux-busca"
+main = "cifra-worker.js"
+compatibility_date = "2026-12-01"

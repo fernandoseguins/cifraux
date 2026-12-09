@@ -2000,3 +2000,63 @@ main.wide {
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
 }
+
+/* ---------- busca automática de cifras ---------- */
+.find-collapsed[open] > .find-online {
+  margin-top: 0.5rem;
+}
+.fo-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+}
+.fo-result {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: left;
+  padding: 0.55rem 0.8rem;
+}
+.fo-result.on {
+  border-color: var(--accent);
+  background: var(--info-bg);
+}
+.fo-link-form {
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+}
+.fo-link-form input {
+  flex: 1;
+  min-width: 0;
+}
+.fo-error {
+  margin: 0;
+}
+.fo-manual summary {
+  cursor: pointer;
+  color: var(--muted, inherit);
+}
+.fo-manual[open] {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.import-review {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius);
+  background: var(--info-bg);
+  border-left: 4px solid var(--ok);
+  scroll-margin-top: 4rem;
+}

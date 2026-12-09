@@ -1,3 +1,4 @@
+import { autoSearchAvailable } from '../state/cifraApi';
 import { useMemo, useRef, useState } from 'react';
 import { actions, useStore } from '../state/store';
 import { buildSongModel, download, friendlyDate, go, keyName, upcomingSetlist } from '../lib';
@@ -90,7 +91,7 @@ export function Library() {
           {songs.length && q.trim() ? (
             <>
               <strong>“{q.trim()}” não está na sua biblioteca</strong>
-              <p className="muted">Procure a cifra na internet e cole no app.</p>
+              <p className="muted">{autoSearchAvailable ? 'O app procura nos sites de cifra e traz para você conferir.' : 'Procure a cifra na internet e cole no app.'}</p>
               <button type="button" className="primary" onClick={() => go(`editar/nova?titulo=${encodeURIComponent(q.trim())}`)}>
                 Buscar “{q.trim()}” na internet
               </button>

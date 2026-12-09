@@ -16,6 +16,7 @@ export interface Song {
   demo?: boolean; // música de exemplo (não é enviada para a banda)
   content: string;
   notes?: string;
+  source?: string; // link do site de onde a cifra foi importada
   updatedAt: number;
 }
 

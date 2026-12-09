@@ -93,3 +93,22 @@ src/state/store.ts        armazenamento local + backup
 - Cifras e repertórios ficam **iguais em todos os aparelhos**: o que alguém cria, edita ou apaga aparece para os outros (funciona offline e envia quando a internet volta). As músicas de exemplo não são enviadas.
 - **No culto**: quem conduz abre o Modo culto, toca em 📡 → **Conduzir a banda**. Nos outros celulares aparece “Acompanhar”: a tela vai sozinha para a mesma música, no mesmo tom, e acompanha a rolagem do líder. Trocar de música manualmente solta o acompanhamento.
 - Tecnologia: Firebase Firestore (regras em `firestore.rules`). Para testar localmente: `npx firebase-tools emulators:start --only firestore --project demo-cifraux` e `VITE_FIRESTORE_EMULATOR=127.0.0.1:8080 npm run dev`.
+
+## Busca automática de cifras
+
+Na tela **Nova cifra** (ou ao buscar uma música que não está na biblioteca), o app procura a música
+no Cifra Club e no Cifras, traz a primeira versão para o editor e mostra a prévia: você confere e toca em
+**Salvar**. Dá para trocar por outra versão da lista ou colar o link de uma cifra específica.
+
+Isso usa um pequeno servidor gratuito na Cloudflare (`worker/cifra-worker.js`), porque o navegador não deixa
+o app ler páginas de outros sites. Ele só lê páginas desses dois sites, uma música por vez, quando alguém pede.
+
+**Publicar o servidor (uma vez):**
+1. Crie uma conta grátis em https://dash.cloudflare.com/sign-up.
+2. No painel: **Compute (Workers) → Workers & Pages → Create → Start with Hello World**. Dê o nome `cifraux-busca` e clique em **Deploy**.
+3. Clique em **Edit code**, apague o código de exemplo, cole todo o conteúdo de `worker/cifra-worker.js` e clique em **Deploy**.
+4. Copie o endereço do worker (algo como `https://cifraux-busca.SEU-USUARIO.workers.dev`) e coloque em
+   `DEPLOYED` no arquivo `src/state/cifraApi.ts`.
+
+Sem esse endereço, o app continua mostrando os links de busca para copiar e colar.
+Para testar localmente: `VITE_CIFRA_API=https://cifraux-busca.SEU-USUARIO.workers.dev npm run dev`.
